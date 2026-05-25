@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>NGX Market Intelligence System</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap');
+
+    :root {
+      --bg:        #04080f;
+      --surface:   #0b1120;
+      --card:      #0f1929;
+      --border:    #1a2d4a;
+      --accent:    #00e5ff;
+      --accent2:   #0096c7;
+      --green:     #00ff9d;
+      --red:       #ff4757;
+      --gold:      #ffd32a;
+      --muted:     #4a6585;
+      --text:      #e0eeff;
+      --textdim:   #7a9bbf;
+    }
+
+    * { margin:0; padding:0; box-sizing:border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── animated grid background ── */
+    body::before {
+      content:'';
+      position:fixed; inset:0; z-index:0;
+      background-image:
+        linear-gradient(rgba(0,229,255,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,229,255,.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events:none;
+    }
+
+    /* ── HEADER ── */
+    header {
+      position: sticky; top:0; z-index:100;
+      background: rgba(4,8,15,.92);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      display: flex; align-items: center; justify-content: space-between;
+      height: 64px;
+    }
+
+    .logo {
+      display: flex; align-items: center; gap: .75rem;
+    }
+    .logo-icon {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 8px;
+      display: grid; place-items: center;
+      font-size: .9rem; font-weight: 800; color: #000;
+    }
+    .logo-text { font-size: 1rem; font-weight: 700; letter-spacing:.04em; }
+    .logo-sub  { font-family:'JetBrains Mono'; font-size:.65rem; color:var(--muted); letter-spacing:.1em; }
+
+    .header-right {
+      display:flex; align-items:center; gap:1.5rem;
+    }
+    .live-badge {
+      display:flex; align-items:center; gap:.4rem;
+      font-family:'JetBrains Mono'; font-size:.7rem; color:var(--green);
+    }
+    .live-dot {
+      width:7px; height:7px; border-radius:50%;
+      background:var(--green);
+      animation: pulse 1.6s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%,100%{box-shadow:0 0 0 0 rgba(0,255,157,.5);}
+      50%{box-shadow:0 0 0 6px rgba(0,255,157,0);}
+    }
+
+    .timestamp {
+      font-family:'JetBrains Mono'; font-size:.7rem; color:var(--muted);
+    }
+
+    /* ── LAYOUT ── */
+    .page { position:relative; z-index:1; padding:2rem; }
+
+    .section-title {
+      font-size:.65rem; font-weight:700; letter-spacing:.2em;
+      color:var(--muted); text-transform:uppercase;
+      margin-bottom:1rem;
+    }
+
+    /* ── INDEX TICKER ── */
+    .ticker-strip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: .75rem 1.5rem;
+      margin-bottom:2rem;
+      overflow:hidden;
+      display:flex; gap:3rem; align-items:center;
+      white-space:nowrap;
+      animation: marquee 30s linear infinite;
+    }
+    @keyframes marquee {
+      0%{transform:translateX(0)}
+      100%{transform:translateX(-50%)}
+    }
+
+    .ticker-item {
+      display:flex; align-items:center; gap:.6rem; flex-shrink:0;
+    }
+    .ticker-name { font-size:.75rem; color:var(--textdim); letter-spacing:.05em; }
+    .ticker-val  { font-family:'JetBrains Mono'; font-size:.85rem; font-weight:500; }
+    .ticker-chg  { font-family:'JetBrains Mono'; font-size:.7rem; }
+    .up   { color:var(--green); }
+    .down { color:var(--red); }
+
+    /* ── STAT CARDS ROW ── */
+    .stats-row {
+      display:grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap:1rem;
+      margin-bottom:2rem;
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius:14px;
+      padding:1.25rem 1.5rem;
+      position:relative; overflow:hidden;
+      transition: border-color .2s, transform .2s;
+    }
+    .stat-card:hover { border-color:var(--accent2); transform:translateY(-2px); }
+    .stat-card::after {
+      content:''; position:absolute;
+      top:0; left:0; right:0; height:2px;
+    }
+    .stat-card.c1::after { background: linear-gradient(90deg, var(--accent), transparent); }
+    .stat-card.c2::after { background: linear-gradient(90deg, var(--green), transparent); }
+    .stat-card.c3::after { background: linear-gradient(90deg, var(--gold), transparent); }
+    .stat-card.c4::after { background: linear-gradient(90deg, var(--red), transparent); }
+
+    .stat-label { font-size:.65rem; letter-spacing:.15em; color:var(--muted); text-transform:uppercase; margin-bottom:.5rem; }
+    .stat-value {
+      font-family:'JetBrains Mono'; font-size:1.6rem; font-weight:500;
+      margin-bottom:.3rem;
+    }
+    .stat-sub { font-size:.7rem; color:var(--textdim); display:flex; align-items:center; gap:.3rem; }
+    .stat-icon {
+      position:absolute; right:1rem; top:1rem;
+      font-size:1.4rem; opacity:.15;
+    }
+
+    /* ── MAIN GRID ── */
+    .main-grid {
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:1.5rem;
+      margin-bottom:1.5rem;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius:14px;
+      padding:1.5rem;
+    }
+    .card-header {
+      display:flex; justify-content:space-between; align-items:center;
+      margin-bottom:1.25rem;
+    }
+    .card-title { font-size:.85rem; font-weight:700; letter-spacing:.03em; }
+    .chip {
+      font-family:'JetBrains Mono'; font-size:.6rem;
+      padding:.2rem .6rem; border-radius:20px;
+      border:1px solid var(--border); color:var(--muted);
+    }
+    .chip.live { border-color:var(--green); color:var(--green); }
+
+    /* ── TABLE ── */
+    .data-table { width:100%; border-collapse:collapse; }
+    .data-table th {
+      font-size:.6rem; letter-spacing:.12em; text-transform:uppercase;
+      color:var(--muted); padding:.5rem .75rem; text-align:left;
+      border-bottom:1px solid var(--border);
+    }
+    .data-table td {
+      font-family:'JetBrains Mono'; font-size:.75rem;
+      padding:.65rem .75rem;
+      border-bottom:1px solid rgba(26,45,74,.5);
+    }
+    .data-table tr:last-child td { border-bottom:none; }
+    .data-table tr:hover td { background:rgba(0,229,255,.03); }
+    .company-name { font-family:'Syne'; font-size:.78rem; font-weight:600; }
+
+    /* ── SECTOR BARS ── */
+    .sector-row {
+      display:flex; align-items:center; gap:.75rem;
+      margin-bottom:.75rem;
+    }
+    .sector-label { font-size:.72rem; width:110px; flex-shrink:0; color:var(--textdim); }
+    .bar-track { flex:1; height:6px; background:var(--border); border-radius:3px; overflow:hidden; }
+    .bar-fill { height:100%; border-radius:3px; transition:width .8s cubic-bezier(.4,0,.2,1); }
+    .bar-val { font-family:'JetBrains Mono'; font-size:.68rem; width:50px; text-align:right; flex-shrink:0; }
+
+    /* ── BOTTOM GRID ── */
+    .bottom-grid {
+      display:grid;
+      grid-template-columns: 2fr 1fr;
+      gap:1.5rem;
+    }
+
+    /* ── ALERT FEED ── */
+    .alert-item {
+      display:flex; gap:.75rem; align-items:flex-start;
+      padding:.65rem 0;
+      border-bottom:1px solid rgba(26,45,74,.5);
+    }
+    .alert-item:last-child { border-bottom:none; }
+    .alert-dot {
+      width:8px; height:8px; border-radius:50%; margin-top:.25rem; flex-shrink:0;
+    }
+    .alert-dot.warn { background:var(--gold); }
+    .alert-dot.info { background:var(--accent); }
+    .alert-dot.ok   { background:var(--green); }
+    .alert-msg { font-size:.73rem; line-height:1.5; color:var(--textdim); }
+    .alert-msg strong { color:var(--text); font-weight:600; }
+    .alert-time { font-family:'JetBrains Mono'; font-size:.6rem; color:var(--muted); margin-top:.2rem; }
+
+    /* ── EFFICIENCY METRICS ── */
+    .eff-grid { display:grid; grid-template-columns:1fr 1fr; gap:.75rem; }
+    .eff-item {
+      background:var(--surface);
+      border:1px solid var(--border);
+      border-radius:10px;
+      padding:1rem;
+      text-align:center;
+    }
+    .eff-val { font-family:'JetBrains Mono'; font-size:1.3rem; font-weight:500; margin-bottom:.25rem; }
+    .eff-label { font-size:.6rem; letter-spacing:.1em; color:var(--muted); text-transform:uppercase; }
+
+    /* ── FOOTER ── */
+    footer {
+      position:relative; z-index:1;
+      border-top:1px solid var(--border);
+      padding:1.25rem 2rem;
+      display:flex; justify-content:space-between; align-items:center;
+    }
+    footer p { font-size:.65rem; color:var(--muted); font-family:'JetBrains Mono'; }
+    .footer-brand { color:var(--accent); }
+
+    /* ── RESPONSIVE ── */
+    @media(max-width:900px){
+      .stats-row { grid-template-columns:1fr 1fr; }
+      .main-grid, .bottom-grid { grid-template-columns:1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">N</div>
+    <div>
+      <div class="logo-text">NGX Market Intelligence</div>
+      <div class="logo-sub">AUTOMATED ANALYTICS SYSTEM · v1.0</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="live-badge"><div class="live-dot"></div>LIVE DATA</div>
+    <div class="timestamp" id="clock">--:--:--</div>
+  </div>
+</header>
+
+<!-- PAGE -->
+<main class="page">
+
+  <!-- TICKER -->
+  <div class="ticker-strip" id="ticker"></div>
+
+  <!-- STAT CARDS -->
+  <p class="section-title">Market Overview</p>
+  <div class="stats-row">
+    <div class="stat-card c1">
+      <div class="stat-icon">📈</div>
+      <div class="stat-label">NGX All-Share Index</div>
+      <div class="stat-value" style="color:var(--accent)" id="asi">—</div>
+      <div class="stat-sub up" id="asiChg">—</div>
+    </div>
+    <div class="stat-card c2">
+      <div class="stat-icon">💰</div>
+      <div class="stat-label">Market Cap</div>
+      <div class="stat-value" style="color:var(--green)" id="mktCap">—</div>
+      <div class="stat-sub">Total NGX Equity</div>
+    </div>
+    <div class="stat-card c3">
+      <div class="stat-icon">🔄</div>
+      <div class="stat-label">Volume Traded</div>
+      <div class="stat-value" style="color:var(--gold)" id="vol">—</div>
+      <div class="stat-sub" id="volChg">Today</div>
+    </div>
+    <div class="stat-card c4">
+      <div class="stat-icon">🏢</div>
+      <div class="stat-label">Listed Securities</div>
+      <div class="stat-value" id="listed">393</div>
+      <div class="stat-sub">Active listings</div>
+    </div>
+  </div>
+
+  <!-- MAIN GRID -->
+  <div class="main-grid">
+
+    <!-- ASI CHART -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">All-Share Index — 12 Month Trend</div>
+        <div class="chip live">Live</div>
+      </div>
+      <canvas id="asiChart" height="140"></canvas>
+    </div>
+
+    <!-- SECTOR PERFORMANCE -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Sector Performance</div>
+        <div class="chip">YTD %</div>
+      </div>
+      <div id="sectorBars"></div>
+    </div>
+
+  </div>
+
+  <!-- BOTTOM GRID -->
+  <div class="bottom-grid">
+
+    <!-- TOP MOVERS TABLE -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Top Movers Today</div>
+        <div style="display:flex;gap:.5rem">
+          <div class="chip up" style="cursor:pointer" onclick="showGainers()">▲ Gainers</div>
+          <div class="chip down" style="cursor:pointer" onclick="showLosers()">▼ Losers</div>
+        </div>
+      </div>
+      <table class="data-table" id="moversTable">
+        <thead>
+          <tr>
+            <th>Company</th>
+            <th>Sector</th>
+            <th>Price (₦)</th>
+            <th>Change</th>
+            <th>Volume</th>
+          </tr>
+        </thead>
+        <tbody id="moversBody"></tbody>
+      </table>
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div style="display:flex;flex-direction:column;gap:1.5rem;">
+
+      <!-- Process Efficiency Metrics -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Process Efficiency Metrics</div>
+          <div class="chip ok" style="border-color:var(--green);color:var(--green)">Automated</div>
+        </div>
+        <div class="eff-grid">
+          <div class="eff-item">
+            <div class="eff-val up">2.3s</div>
+            <div class="eff-label">Settlement Time</div>
+          </div>
+          <div class="eff-item">
+            <div class="eff-val" style="color:var(--gold)">99.8%</div>
+            <div class="eff-label">Uptime</div>
+          </div>
+          <div class="eff-item">
+            <div class="eff-val up">1,284</div>
+            <div class="eff-label">Auto-Reports/Day</div>
+          </div>
+          <div class="eff-item">
+            <div class="eff-val" style="color:var(--accent)">↓38%</div>
+            <div class="eff-label">Manual Tasks</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Alert Feed -->
+      <div class="card" style="flex:1">
+        <div class="card-header">
+          <div class="card-title">Automated Alert Feed</div>
+          <div class="chip live">Live</div>
+        </div>
+        <div id="alertFeed"></div>
+      </div>
+
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  <p>NGX Market Intelligence System · Built by <span class="footer-brand">Ademola A. Ogunsola</span> · Portfolio Project</p>
+  <p>Data is simulated for demonstration. All figures approximate NGX public data.</p>
+</footer>
+
+<script>
+// ── CLOCK ──────────────────────────────────────────
+function updateClock(){
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'})
+    + ' WAT';
+}
+setInterval(updateClock,1000); updateClock();
+
+// ── DATA ───────────────────────────────────────────
+const indices = [
+  {name:'NGX ASI',   val:98452.31, chg:+1.24},
+  {name:'NGX 30',    val:4821.06,  chg:+0.87},
+  {name:'NGX Banking', val:963.44, chg:+2.11},
+  {name:'NGX Consumer',val:1742.33,chg:-0.43},
+  {name:'NGX Insurance',val:287.90,chg:+0.62},
+  {name:'NGX Oil & Gas',val:618.25,chg:+1.88},
+  {name:'NGX Industrial',val:4210.77,chg:-0.19},
+];
+
+const gainers = [
+  {co:'Dangote Cement', sec:'Industrial', price:428.00, chg:+9.98, vol:'12.4M'},
+  {co:'GTCo Holdings',  sec:'Banking',    price:58.30,  chg:+7.80, vol:'48.1M'},
+  {co:'MTNN Nigeria',   sec:'Telecom',    price:225.50, chg:+5.60, vol:'9.7M'},
+  {co:'Zenith Bank',    sec:'Banking',    price:41.20,  chg:+4.30, vol:'62.3M'},
+  {co:'Seplat Energy',  sec:'Oil & Gas',  price:5180.00,chg:+3.75, vol:'1.1M'},
+];
+
+const losers = [
+  {co:'UAC Nigeria',    sec:'Conglomerate',price:14.85, chg:-4.92, vol:'3.2M'},
+  {co:'Cadbury Nigeria',sec:'Consumer',   price:22.10,  chg:-3.48, vol:'1.8M'},
+  {co:'Oando Plc',      sec:'Oil & Gas',  price:17.60,  chg:-2.80, vol:'5.5M'},
+  {co:'Ecobank Transnt',sec:'Banking',    price:24.55,  chg:-1.97, vol:'11.4M'},
+  {co:'Unilever Nigeria',sec:'Consumer',  price:20.30,  chg:-1.46, vol:'2.1M'},
+];
+
+const sectors = [
+  {name:'Banking',       ytd:+34.2, color:'#00e5ff'},
+  {name:'Oil & Gas',     ytd:+28.7, color:'#00ff9d'},
+  {name:'Telecom',       ytd:+22.1, color:'#ffd32a'},
+  {name:'Industrial',    ytd:+18.4, color:'#a78bfa'},
+  {name:'Insurance',     ytd:+12.3, color:'#fb923c'},
+  {name:'Consumer Goods',ytd:+8.6,  color:'#60a5fa'},
+  {name:'Healthcare',    ytd:-2.4,  color:'#ff4757'},
+];
+
+const alerts = [
+  {type:'warn',msg:'<strong>GTCo Holdings</strong> breached upper circuit limit (+8%). Surveillance flag raised.',time:'09:42 WAT'},
+  {type:'ok',  msg:'<strong>T+2 Settlement</strong> batch processed — 14,208 trades confirmed via CSCS.',time:'09:38 WAT'},
+  {type:'info',msg:'<strong>FGN Bond</strong> (2031) new listing alert: ₦119.87bn Commercial Paper by Dangote.',time:'09:30 WAT'},
+  {type:'ok',  msg:'<strong>RegCo Filing Automation</strong> dispatched 48 compliance reports — 0 errors.',time:'09:15 WAT'},
+  {type:'warn',msg:'<strong>Unusual volume</strong> detected on MTNN (+340% above 20-day avg). Review triggered.',time:'09:10 WAT'},
+];
+
+// ── TICKER ─────────────────────────────────────────
+const ticker = document.getElementById('ticker');
+const tickerData = [...indices,...indices]; // duplicate for seamless loop
+tickerData.forEach(ix=>{
+  const item = document.createElement('div');
+  item.className='ticker-item';
+  item.innerHTML=`
+    <span class="ticker-name">${ix.name}</span>
+    <span class="ticker-val">${ix.val.toLocaleString()}</span>
+    <span class="ticker-chg ${ix.chg>=0?'up':'down'}">${ix.chg>=0?'▲':'▼'}${Math.abs(ix.chg)}%</span>`;
+  ticker.appendChild(item);
+});
+
+// ── STAT CARDS ─────────────────────────────────────
+document.getElementById('asi').textContent    = '98,452';
+document.getElementById('asiChg').textContent  = '▲ +1.24% today';
+document.getElementById('mktCap').textContent  = '₦131T';
+document.getElementById('vol').textContent     = '₦4.8B';
+
+// ── ASI CHART ──────────────────────────────────────
+const months = ['Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar','Apr','May'];
+const asiData = [74200,77800,79400,81200,84000,88500,90200,92700,95100,93800,96400,98452];
+
+new Chart(document.getElementById('asiChart'), {
+  type:'line',
+  data:{
+    labels:months,
+    datasets:[{
+      data: asiData,
+      borderColor:'#00e5ff',
+      borderWidth:2,
+      fill:true,
+      backgroundColor: ctx=>{
+        const g = ctx.chart.ctx.createLinearGradient(0,0,0,200);
+        g.addColorStop(0,'rgba(0,229,255,.18)');
+        g.addColorStop(1,'rgba(0,229,255,0)');
+        return g;
+      },
+      tension:.45,
+      pointRadius:3,
+      pointBackgroundColor:'#00e5ff',
+      pointBorderColor:'#04080f',
+      pointBorderWidth:2,
+    }]
+  },
+  options:{
+    responsive:true,
+    plugins:{legend:{display:false}, tooltip:{
+      backgroundColor:'#0b1120', borderColor:'#1a2d4a', borderWidth:1,
+      titleColor:'#7a9bbf', bodyColor:'#e0eeff',
+      callbacks:{label:ctx=>' ₦'+ctx.raw.toLocaleString()}
+    }},
+    scales:{
+      x:{grid:{color:'rgba(26,45,74,.4)'},ticks:{color:'#4a6585',font:{size:10}}},
+      y:{grid:{color:'rgba(26,45,74,.4)'},ticks:{color:'#4a6585',font:{size:10},
+          callback:v=>'₦'+(v/1000).toFixed(0)+'K'}}
+    }
+  }
+});
+
+// ── SECTOR BARS ────────────────────────────────────
+const maxYTD = Math.max(...sectors.map(s=>Math.abs(s.ytd)));
+document.getElementById('sectorBars').innerHTML = sectors.map(s=>{
+  const pct = (Math.abs(s.ytd)/maxYTD)*100;
+  return `
+  <div class="sector-row">
+    <div class="sector-label">${s.name}</div>
+    <div class="bar-track">
+      <div class="bar-fill" style="width:${pct}%;background:${s.color}"></div>
+    </div>
+    <div class="bar-val ${s.ytd>=0?'up':'down'}">${s.ytd>=0?'+':''}${s.ytd}%</div>
+  </div>`;
+}).join('');
+
+// ── MOVERS TABLE ───────────────────────────────────
+function renderMovers(data){
+  document.getElementById('moversBody').innerHTML = data.map(r=>`
+    <tr>
+      <td><div class="company-name">${r.co}</div></td>
+      <td style="color:var(--muted)">${r.sec}</td>
+      <td>${r.price.toLocaleString()}</td>
+      <td class="${r.chg>=0?'up':'down'}">${r.chg>=0?'+':''}${r.chg}%</td>
+      <td style="color:var(--muted)">${r.vol}</td>
+    </tr>`).join('');
+}
+function showGainers(){ renderMovers(gainers); }
+function showLosers(){ renderMovers(losers); }
+showGainers();
+
+// ── ALERT FEED ─────────────────────────────────────
+document.getElementById('alertFeed').innerHTML = alerts.map(a=>`
+  <div class="alert-item">
+    <div class="alert-dot ${a.type}"></div>
+    <div>
+      <div class="alert-msg">${a.msg}</div>
+      <div class="alert-time">${a.time}</div>
+    </div>
+  </div>`).join('');
+</script>
+</body>
+</html>
