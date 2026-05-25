@@ -144,7 +144,7 @@ python -m pytest tests/ -v
 
 ## 🖥️ Live Dashboard
 
-Open `dashboard/index.html` in any browser to see:
+Open `dashboard.html` in any browser to see:
 
 | Panel | Description |
 |---|---|
